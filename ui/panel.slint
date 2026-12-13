@@ -1,0 +1,183 @@
+component MenuRow inherits Rectangle {
+    in property <string> text;
+    in property <string> icon: "•";
+    in property <color> accent: #e2e8f0;
+    callback clicked();
+
+    height: 40px;
+    border-radius: 8px;
+    background: ta.pressed ? #334155 : ta.has-hover ? #1e293b : transparent;
+    animate background { duration: 120ms; }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        Text {
+            text: root.icon;
+            color: root.accent;
+            font-size: 16px;
+            width: 20px;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.text;
+            color: root.accent;
+            font-size: 14px;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component ToggleRow inherits Rectangle {
+    in property <string> text;
+    in property <string> icon: "•";
+    in-out property <bool> on: false;
+
+    height: 40px;
+    border-radius: 8px;
+    background: ta.has-hover ? #1e293b : transparent;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        Text {
+            text: root.icon;
+            color: #e2e8f0;
+            font-size: 16px;
+            width: 20px;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.text;
+            color: #e2e8f0;
+            font-size: 14px;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: 38px;
+            height: 22px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 11px;
+            background: root.on ? #6366f1 : #475569;
+            animate background { duration: 150ms; }
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 9px;
+                background: white;
+                y: 2px;
+                x: root.on ? 18px : 2px;
+                animate x { duration: 150ms; }
+            }
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.on = !root.on; }
+    }
+}
+
+export component PanelWindow inherits Window {
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+
+    preferred-width: 250px;
+    preferred-height: 450px;
+    min-width: 250px;
+    max-width: 250px;
+    min-height: 450px;
+    max-height: 450px;
+
+    callback open-control();
+    callback quit();
+    callback dismiss();
+
+    FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.dismiss();
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            background: #0f172a;
+            border-radius: 14px;
+            border-width: 1px;
+            border-color: #1e293b;
+            clip: true;
+
+            VerticalLayout {
+                padding: 10px;
+                spacing: 4px;
+
+                // Header
+                Rectangle {
+                    height: 70px;
+                    border-radius: 10px;
+                    background: @linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+                    HorizontalLayout {
+                        padding: 12px;
+                        spacing: 12px;
+                        Rectangle {
+                            width: 44px;
+                            height: 44px;
+                            border-radius: 12px;
+                            background: #ffffff30;
+                            Text {
+                                text: "T";
+                                color: white;
+                                font-size: 24px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: "My Tray App"; color: white; font-size: 15px; font-weight: 700; }
+                            Text { text: "Running · v0.1.0"; color: #ffffffcc; font-size: 11px; }
+                        }
+                    }
+                }
+
+                Rectangle { height: 6px; }
+
+                MenuRow { icon: "⚙"; text: "Control Panel"; clicked => { root.open-control(); } }
+                MenuRow { icon: "🔧"; text: "Settings"; }
+                MenuRow { icon: "👤"; text: "Account"; }
+
+                Rectangle { height: 1px; background: #1e293b; }
+
+                ToggleRow { icon: "🔔"; text: "Notifications"; on: true; }
+                ToggleRow { icon: "🔄"; text: "Auto sync"; on: true; }
+                ToggleRow { icon: "🌙"; text: "Dark mode"; }
+
+                Rectangle { height: 1px; background: #1e293b; }
+
+                MenuRow { icon: "❓"; text: "Help & Support"; }
+                MenuRow { icon: "ℹ"; text: "Check for updates"; }
+
+                Rectangle { vertical-stretch: 1; }
+
+                Rectangle { height: 1px; background: #1e293b; }
+                MenuRow {
+                    icon: "⏻";
+                    text: "Quit";
+                    accent: #f87171;
+                    clicked => { root.quit(); }
+                }
+            }
+        }
+    }
+}

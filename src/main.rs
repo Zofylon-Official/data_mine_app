@@ -1,0 +1,154 @@
+// Hide the console window on Windows
+#![windows_subsystem = "windows"]
+
+slint::include_modules!();
+
+use std::{cell::RefCell, rc::Rc, time::Duration};
+
+use slint::{ComponentHandle, PhysicalPosition, TimerMode};
+use tray_icon::{
+    Icon, MouseButton, MouseButtonState, Rect, TrayIcon, TrayIconBuilder, TrayIconEvent,
+};
+
+/// Monitor rectangle (x, y, w, h) containing the point, else the primary monitor.
+fn monitor_rect(px: f64, py: f64) -> (f64, f64, f64, f64) {
+    let displays = display_info::DisplayInfo::all().unwrap_or_default();
+    let found = displays
+        .iter()
+        .find(|d| {
+            let (x, y) = (d.x as f64, d.y as f64);
+            px >= x && px < x + d.width as f64 && py >= y && py < y + d.height as f64
+        })
+        .or_else(|| displays.iter().find(|d| d.is_primary))
+        .or(displays.first());
+
+    match found {
+        Some(d) => (d.x as f64, d.y as f64, d.width as f64, d.height as f64),
+        None => (0.0, 0.0, 1920.0, 1080.0),
+    }
+}
+
+fn build_tray() -> TrayIcon {
+    // Solid indigo square; replace with a real image later.
+    let rgba: Vec<u8> = (0..32 * 32).flat_map(|_| [0x63, 0x66, 0xf1, 0xff]).collect();
+    let icon = Icon::from_rgba(rgba, 32, 32).unwrap();
+
+    TrayIconBuilder::new()
+        .with_tooltip("My Tray App")
+        .with_icon(icon)
+        .build()
+        .unwrap()
+}
+
+/// Show the About window in the middle of the primary monitor.
+fn show_centered(win: &AboutWindow) {
+    win.show().unwrap();
+
+    let (mx, my, mw, mh) = monitor_rect(0.0, 0.0);
+    let size = win.window().size(); // physical pixels
+    let x = mx + (mw - size.width as f64) / 2.0;
+    let y = my + (mh - size.height as f64) / 2.0;
+    win.window()
+        .set_position(PhysicalPosition::new(x as i32, y as i32));
+}
+
+/// Show the panel next to the tray icon (above it when the taskbar is at the bottom).
+fn show_panel_at(panel: &PanelWindow, rect: Rect) {
+    panel.show().unwrap();
+
+    let scale = panel.window().scale_factor() as f64;
+    let (pw, ph) = (250.0 * scale, 450.0 * scale);
+    let margin = 8.0 * scale;
+
+    let (ix, iy) = (rect.position.x, rect.position.y);
+    let (iw, ih) = (rect.size.width as f64, rect.size.height as f64);
+
+    let (mx, my, mw, mh) = monitor_rect(ix, iy);
+
+    let x = (ix + iw / 2.0 - pw / 2.0).clamp(mx + margin, mx + mw - pw - margin);
+    let y = if iy > my + mh / 2.0 {
+        iy - ph - margin
+    } else {
+        iy + ih + margin
+    };
+
+    panel
+        .window()
+        .set_position(PhysicalPosition::new(x as i32, y as i32));
+}
+
+fn main() -> Result<(), slint::PlatformError> {
+    let about = AboutWindow::new()?;
+    let panel = PanelWindow::new()?;
+
+    // About window: Close button just hides it
+    {
+        let weak = about.as_weak();
+        about.on_close_clicked(move || {
+            if let Some(w) = weak.upgrade() {
+                w.hide().unwrap();
+            }
+        });
+    }
+
+    // Panel: "Control Panel" row -> hide panel, show About centred
+    {
+        let (p, a) = (panel.as_weak(), about.as_weak());
+        panel.on_open_control(move || {
+            if let Some(p) = p.upgrade() {
+                p.hide().unwrap();
+            }
+            if let Some(a) = a.upgrade() {
+                show_centered(&a);
+            }
+        });
+    }
+
+    // Panel: Quit row
+    panel.on_quit(|| {
+        let _ = slint::quit_event_loop();
+    });
+
+    // Panel: Esc key
+    {
+        let p = panel.as_weak();
+        panel.on_dismiss(move || {
+            if let Some(p) = p.upgrade() {
+                p.hide().unwrap();
+            }
+        });
+    }
+
+    // Create the tray icon once the event loop is running
+    let tray_holder: Rc<RefCell<Option<TrayIcon>>> = Rc::new(RefCell::new(None));
+    {
+        let holder = tray_holder.clone();
+        slint::Timer::single_shot(Duration::from_millis(0), move || {
+            *holder.borrow_mut() = Some(build_tray());
+        });
+    }
+
+    // Poll tray clicks inside Slint's event loop
+    let poll = slint::Timer::default();
+    let panel_t = panel.clone_strong();
+    poll.start(TimerMode::Repeated, Duration::from_millis(100), move || {
+        while let Ok(event) = TrayIconEvent::receiver().try_recv() {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                rect,
+                ..
+            } = event
+            {
+                if panel_t.window().is_visible() {
+                    panel_t.hide().unwrap();
+                } else {
+                    show_panel_at(&panel_t, rect);
+                }
+            }
+        }
+    });
+
+    // Keep running even when no window is visible
+    slint::run_event_loop_until_quit()
+}

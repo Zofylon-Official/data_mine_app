@@ -1,0 +1,159 @@
+component PrimaryButton inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+
+    min-width: 120px;
+    height: 40px;
+    border-radius: 10px;
+    background: ta.pressed ? #4f46e5 : ta.has-hover ? #818cf8 : #6366f1;
+    animate background { duration: 150ms; }
+
+    Text {
+        text: root.text;
+        color: white;
+        font-size: 14px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component InfoRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    spacing: 12px;
+
+    Text {
+        text: root.label;
+        width: 110px;
+        color: #94a3b8;
+        font-size: 13px;
+    }
+    Text {
+        text: root.value;
+        color: #e2e8f0;
+        font-size: 13px;
+        font-weight: 500;
+    }
+}
+
+export component AboutWindow inherits Window {
+    title: "Control Panel - About";
+    background: #0f172a;
+
+    preferred-width: 800px;
+    preferred-height: 450px;
+    min-width: 800px;
+    max-width: 800px;
+    min-height: 450px;
+    max-height: 450px;
+
+    callback close-clicked();
+
+    HorizontalLayout {
+        // ---------- Left brand panel ----------
+        Rectangle {
+            width: 300px;
+            background: @linear-gradient(160deg, #6366f1 0%, #8b5cf6 55%, #ec4899 100%);
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 20px;
+                padding: 30px;
+
+                Rectangle {
+                    width: 96px;
+                    height: 96px;
+                    border-radius: 28px;
+                    background: #ffffff30;
+                    border-width: 1px;
+                    border-color: #ffffff50;
+
+                    Text {
+                        text: "T";
+                        color: white;
+                        font-size: 52px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Text {
+                    text: "My Tray App";
+                    color: white;
+                    font-size: 24px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: "Always running.\nNever in the way.";
+                    color: #ffffffcc;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        // ---------- Right content panel ----------
+        Rectangle {
+            background: #0f172a;
+
+            VerticalLayout {
+                padding: 40px;
+                spacing: 16px;
+
+                Text {
+                    text: "CONTROL PANEL";
+                    color: #818cf8;
+                    font-size: 12px;
+                    font-weight: 700;
+                }
+
+                Text {
+                    text: "About this application";
+                    color: white;
+                    font-size: 28px;
+                    font-weight: 700;
+                }
+
+                Text {
+                    text: "A sample background application built with Rust and Slint. It lives in your system tray and opens this window on demand.";
+                    color: #94a3b8;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+
+                Rectangle {
+                    height: 1px;
+                    background: #1e293b;
+                }
+
+                VerticalLayout {
+                    spacing: 10px;
+                    InfoRow { label: "Version"; value: "0.1.0"; }
+                    InfoRow { label: "Framework"; value: "Slint"; }
+                    InfoRow { label: "Language"; value: "Rust"; }
+                    InfoRow { label: "Status"; value: "Running in background"; }
+                }
+
+                // pushes the button to the bottom
+                Rectangle { vertical-stretch: 1; }
+
+                HorizontalLayout {
+                    alignment: end;
+                    PrimaryButton {
+                        text: "Close";
+                        clicked => { root.close-clicked(); }
+                    }
+                }
+            }
+        }
+    }
+}

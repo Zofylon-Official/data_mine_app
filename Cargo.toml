@@ -7,6 +7,7 @@ edition = "2024"
 slint = "1.19.1"
 tray-icon = "0.28.0"
 display-info = "0.5"
+self_update = { version = "1.4", features = ["archive-zip", "compression-zip-deflate"] }
 
 [build-dependencies]
 slint-build = "1.19.1"

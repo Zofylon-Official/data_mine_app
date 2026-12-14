@@ -1,5 +1,5 @@
 // Hide the console window on Windows
-#![windows_subsystem = "windows"]
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 slint::include_modules!();
 
@@ -9,6 +9,50 @@ use slint::{ComponentHandle, PhysicalPosition, TimerMode};
 use tray_icon::{
     Icon, MouseButton, MouseButtonState, Rect, TrayIcon, TrayIconBuilder, TrayIconEvent,
 };
+
+use std::path::PathBuf;
+
+const REPO_OWNER: &str = "kshenukaishan";   // <- change
+const REPO_NAME: &str = "data_mine_app";           // <- change
+
+/// Returns Ok(true) if a newer version was downloaded and installed.
+fn check_and_update() -> Result<bool, Box<dyn std::error::Error>> {
+    let status = self_update::backends::github::Update::configure()
+        .repo_owner(REPO_OWNER)
+        .repo_name(REPO_NAME)
+        .bin_name("init_app")
+        .target("x86_64-pc-windows-msvc")
+        .asset_identifier(".zip")
+        .show_download_progress(false)
+        .show_output(false)
+        .no_confirm(true)
+        .current_version(self_update::cargo_crate_version!())
+        .build()?
+        .update()?;
+    Ok(status.is_updated()) // <- renamed from `updated`
+}
+
+/// Background thread: check shortly after start, then every 6 hours.
+fn start_updater(exe_path: PathBuf) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(30));
+        loop {
+            match check_and_update() {
+                Ok(true) => {
+                    let exe = exe_path.clone();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        let _ = std::process::Command::new(exe).spawn(); // relaunch new version
+                        let _ = slint::quit_event_loop();
+                    });
+                    break;
+                }
+                Ok(false) => {}
+                Err(e) => eprintln!("update check failed: {e}"),
+            }
+            std::thread::sleep(Duration::from_secs(6 * 3600));
+        }
+    });
+}
 
 /// Monitor rectangle (x, y, w, h) containing the point, else the primary monitor.
 fn monitor_rect(px: f64, py: f64) -> (f64, f64, f64, f64) {
@@ -148,6 +192,9 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         }
     });
+
+    let exe_path = std::env::current_exe().expect("exe path"); // capture BEFORE any update
+    start_updater(exe_path);
 
     // Keep running even when no window is visible
     slint::run_event_loop_until_quit()

@@ -12,7 +12,7 @@ use tray_icon::{
 
 use std::path::PathBuf;
 
-const REPO_OWNER: &str = "kshenukaishan";   // <- change
+const REPO_OWNER: &str = "Zofylon-Official";   // <- change
 const REPO_NAME: &str = "data_mine_app";           // <- change
 
 /// Returns Ok(true) if a newer version was downloaded and installed.

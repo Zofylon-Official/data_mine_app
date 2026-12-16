@@ -1,20 +1,22 @@
-component PrimaryButton inherits Rectangle {
-    in property <string> text;
+// ---------- Title-bar button (minimize / close) ----------
+component WindowButton inherits Rectangle {
+    in property <image> icon;
+    in property <color> hover-color: #ffffff25;
     callback clicked();
 
-    min-width: 120px;
-    height: 40px;
-    border-radius: 10px;
-    background: ta.pressed ? #4f46e5 : ta.has-hover ? #818cf8 : #6366f1;
-    animate background { duration: 150ms; }
+    width: 40px;
+    height: 32px;
+    border-radius: 8px;
+    background: ta.pressed ? root.hover-color.darker(0.2) : ta.has-hover ? root.hover-color : transparent;
+    animate background { duration: 120ms; }
 
-    Text {
-        text: root.text;
-        color: white;
-        font-size: 14px;
-        font-weight: 600;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    Image {
+        source: root.icon;
+        width: 14px;
+        height: 14px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        colorize: white;
     }
 
     ta := TouchArea {
@@ -23,27 +25,100 @@ component PrimaryButton inherits Rectangle {
     }
 }
 
-component InfoRow inherits HorizontalLayout {
+// ---------- Labeled text field ----------
+component FormField inherits VerticalLayout {
     in property <string> label;
-    in property <string> value;
-    spacing: 12px;
+    in property <string> placeholder;
+    in-out property <string> value;
+    spacing: 6px;
 
     Text {
         text: root.label;
-        width: 110px;
         color: #94a3b8;
-        font-size: 13px;
+        font-size: 11px;
+        font-weight: 600;
     }
-    Text {
-        text: root.value;
-        color: #e2e8f0;
-        font-size: 13px;
-        font-weight: 500;
+
+    Rectangle {
+        height: 38px;
+        border-radius: 10px;
+        background: #111c33;
+        border-width: 1px;
+        border-color: ti.has-focus ? #6366f1 : #1e293b;
+        animate border-color { duration: 150ms; }
+
+        // click anywhere in the box to focus the input
+        TouchArea {
+            mouse-cursor: text;
+            clicked => { ti.focus(); }
+        }
+
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            ti := TextInput {
+                text <=> root.value;
+                color: white;
+                font-size: 13px;
+                single-line: true;
+                vertical-alignment: center;
+            }
+        }
+
+        if root.value.is-empty : Text {
+            x: 12px;
+            y: (parent.height - self.height) / 2;
+            text: root.placeholder;
+            color: #475569;
+            font-size: 13px;
+        }
     }
 }
 
+// ---------- Submit button with icon ----------
+component SubmitButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    callback clicked();
+
+    min-width: 170px;
+    height: 42px;
+    border-radius: 11px;
+    background: ta.pressed ? #4f46e5 : ta.has-hover ? #818cf8 : #6366f1;
+    animate background { duration: 150ms; }
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: 10px;
+        padding-left: 16px;
+        padding-right: 16px;
+
+        Image {
+            source: root.icon;
+            width: 16px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            colorize: white;
+        }
+        Text {
+            text: root.text;
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// ---------- Main window ----------
 export component AboutWindow inherits Window {
-    title: "Control Panel - About";
+    title: "Control Panel - Business Profile";
+    no-frame: true;
     background: #0f172a;
 
     preferred-width: 800px;
@@ -53,107 +128,183 @@ export component AboutWindow inherits Window {
     min-height: 450px;
     max-height: 450px;
 
+    // Form data (readable/writable from Rust)
+    in-out property <string> full-name;
+    in-out property <string> business;
+    in-out property <string> email;
+    in-out property <string> phone;
+    in-out property <string> business-type;
+    in-out property <string> city;
+
+    // Feedback line next to the submit button
+    in-out property <string> status-text;
+    in-out property <bool> status-ok: true;
+
+    callback submit();
     callback close-clicked();
+    callback minimize-clicked();
+    callback drag-moved(length, length);
 
     HorizontalLayout {
         // ---------- Left brand panel ----------
         Rectangle {
-            width: 300px;
+            width: 260px;
             background: @linear-gradient(160deg, #6366f1 0%, #8b5cf6 55%, #ec4899 100%);
 
             VerticalLayout {
                 alignment: center;
-                spacing: 20px;
-                padding: 30px;
+                spacing: 18px;
+                padding: 28px;
 
                 Rectangle {
                     width: 96px;
                     height: 96px;
-                    border-radius: 28px;
+                    border-radius: 48px;
                     background: #ffffff30;
                     border-width: 1px;
-                    border-color: #ffffff50;
+                    border-color: #ffffff60;
 
-                    Text {
-                        text: "T";
-                        color: white;
-                        font-size: 52px;
-                        font-weight: 700;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+                    Image {
+                        source: @image-url("icons/person.svg");
+                        width: 46px;
+                        height: 46px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        colorize: white;
                     }
                 }
 
                 Text {
-                    text: "My Tray App";
+                    text: "Business Profile";
                     color: white;
-                    font-size: 24px;
+                    font-size: 22px;
                     font-weight: 700;
                     horizontal-alignment: center;
                 }
 
                 Text {
-                    text: "Always running.\nNever in the way.";
+                    text: "Add a business person to\nyour Data Mine records.";
                     color: #ffffffcc;
                     font-size: 13px;
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: "v0.1.2";
+                    color: #ffffff99;
+                    font-size: 11px;
                     horizontal-alignment: center;
                 }
             }
         }
 
-        // ---------- Right content panel ----------
+        // ---------- Right form panel ----------
         Rectangle {
             background: #0f172a;
 
             VerticalLayout {
-                padding: 40px;
+                padding-top: 44px;
+                padding-left: 32px;
+                padding-right: 32px;
+                padding-bottom: 24px;
                 spacing: 16px;
 
-                Text {
-                    text: "CONTROL PANEL";
-                    color: #818cf8;
-                    font-size: 12px;
-                    font-weight: 700;
-                }
-
-                Text {
-                    text: "About this Data Mine";
-                    color: white;
-                    font-size: 28px;
-                    font-weight: 700;
-                }
-
-                Text {
-                    text: "A sample background application built with Rust and Slint. It lives in your system tray and opens this window on demand.";
-                    color: #94a3b8;
-                    font-size: 14px;
-                    wrap: word-wrap;
-                }
-
-                Rectangle {
-                    height: 1px;
-                    background: #1e293b;
+                VerticalLayout {
+                    spacing: 4px;
+                    Text {
+                        text: "CONTROL PANEL";
+                        color: #818cf8;
+                        font-size: 11px;
+                        font-weight: 700;
+                    }
+                    Text {
+                        text: "Upload business person details";
+                        color: white;
+                        font-size: 22px;
+                        font-weight: 700;
+                    }
                 }
 
                 VerticalLayout {
-                    spacing: 10px;
-                    InfoRow { label: "Version"; value: "0.1.2"; }
-                    InfoRow { label: "Framework"; value: "Slint"; }
-                    InfoRow { label: "Language"; value: "Rust"; }
-                    InfoRow { label: "Status"; value: "Running in background"; }
+                    spacing: 12px;
+
+                    HorizontalLayout {
+                        spacing: 16px;
+                        FormField { label: "FULL NAME *"; placeholder: "e.g. Nimal Perera"; value <=> root.full-name; }
+                        FormField { label: "BUSINESS NAME"; placeholder: "e.g. Perera Traders"; value <=> root.business; }
+                    }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        FormField { label: "EMAIL *"; placeholder: "name@company.com"; value <=> root.email; }
+                        FormField { label: "PHONE"; placeholder: "+94 77 123 4567"; value <=> root.phone; }
+                    }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        FormField { label: "BUSINESS TYPE"; placeholder: "e.g. Retail, Wholesale"; value <=> root.business-type; }
+                        FormField { label: "CITY"; placeholder: "e.g. Colombo"; value <=> root.city; }
+                    }
                 }
 
-                // pushes the button to the bottom
+                // pushes the action row to the bottom
                 Rectangle { vertical-stretch: 1; }
 
                 HorizontalLayout {
-                    alignment: end;
-                    PrimaryButton {
-                        text: "Close";
-                        clicked => { root.close-clicked(); }
+                    spacing: 16px;
+
+                    Text {
+                        text: root.status-text;
+                        color: root.status-ok ? #34d399 : #f87171;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                    }
+
+                    SubmitButton {
+                        text: "Upload details";
+                        icon: @image-url("icons/upload.svg");
+                        clicked => {
+                            if (root.full-name.is-empty || root.email.is-empty) {
+                                root.status-ok = false;
+                                root.status-text = "Full name and email are required.";
+                            } else {
+                                root.submit();
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+
+    // ---------- Custom title bar (after the layout, so it sits on top) ----------
+    TouchArea {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: 40px;
+        moved => {
+            if (self.pressed) {
+                root.drag-moved(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+            }
+        }
+    }
+
+    HorizontalLayout {
+        x: parent.width - self.width - 8px;
+        y: 8px;
+        width: 88px;
+        height: 32px;
+        spacing: 8px;
+
+        WindowButton {
+            icon: @image-url("icons/minimize.svg");
+            clicked => { root.minimize-clicked(); }
+        }
+        WindowButton {
+            icon: @image-url("icons/close.svg");
+            hover-color: #ef4444;
+            clicked => { root.close-clicked(); }
         }
     }
 }

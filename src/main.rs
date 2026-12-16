@@ -1,19 +1,17 @@
-// Hide the console window on Windows
+// Hide the console window on Windows (release builds only)
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 slint::include_modules!();
 
-use std::{cell::RefCell, rc::Rc, time::Duration};
+use std::{cell::RefCell, path::PathBuf, rc::Rc, time::Duration};
 
 use slint::{ComponentHandle, PhysicalPosition, TimerMode};
 use tray_icon::{
     Icon, MouseButton, MouseButtonState, Rect, TrayIcon, TrayIconBuilder, TrayIconEvent,
 };
 
-use std::path::PathBuf;
-
-const REPO_OWNER: &str = "Zofylon-Official";   // <- change
-const REPO_NAME: &str = "data_mine_app";           // <- change
+const REPO_OWNER: &str = "Zofylon-Official";
+const REPO_NAME: &str = "data_mine_app";
 
 /// Returns Ok(true) if a newer version was downloaded and installed.
 fn check_and_update() -> Result<bool, Box<dyn std::error::Error>> {
@@ -29,7 +27,7 @@ fn check_and_update() -> Result<bool, Box<dyn std::error::Error>> {
         .current_version(self_update::cargo_crate_version!())
         .build()?
         .update()?;
-    Ok(status.is_updated()) // <- renamed from `updated`
+    Ok(status.is_updated())
 }
 
 /// Background thread: check shortly after start, then every 6 hours.
@@ -87,6 +85,7 @@ fn build_tray() -> TrayIcon {
 /// Show the About window in the middle of the primary monitor.
 fn show_centered(win: &AboutWindow) {
     win.show().unwrap();
+    win.window().set_minimized(false); // restore if it was minimized
 
     let (mx, my, mw, mh) = monitor_rect(0.0, 0.0);
     let size = win.window().size(); // physical pixels
@@ -125,7 +124,9 @@ fn main() -> Result<(), slint::PlatformError> {
     let about = AboutWindow::new()?;
     let panel = PanelWindow::new()?;
 
-    // About window: Close button just hides it
+    // ---------- About window handlers ----------
+
+    // Close: just hide (app keeps running in the tray)
     {
         let weak = about.as_weak();
         about.on_close_clicked(move || {
@@ -135,7 +136,70 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
-    // Panel: "Control Panel" row -> hide panel, show About centred
+    // Minimize
+    {
+        let weak = about.as_weak();
+        about.on_minimize_clicked(move || {
+            if let Some(w) = weak.upgrade() {
+                w.window().set_minimized(true);
+            }
+        });
+    }
+
+    // Drag the frameless window by its top bar
+    {
+        let weak = about.as_weak();
+        about.on_drag_moved(move |dx, dy| {
+            if let Some(w) = weak.upgrade() {
+                let scale = w.window().scale_factor();
+                let pos = w.window().position();
+                w.window().set_position(PhysicalPosition::new(
+                    pos.x + (dx * scale) as i32,
+                    pos.y + (dy * scale) as i32,
+                ));
+            }
+        });
+    }
+
+    // Submit the business details form
+    {
+        let weak = about.as_weak();
+        about.on_submit(move || {
+            if let Some(w) = weak.upgrade() {
+                let name = w.get_full_name().to_string();
+                let business = w.get_business().to_string();
+                let email = w.get_email().to_string();
+                let phone = w.get_phone().to_string();
+                let kind = w.get_business_type().to_string();
+                let city = w.get_city().to_string();
+
+                // The .slint file only checks for empty values
+                if !email.contains('@') {
+                    w.set_status_ok(false);
+                    w.set_status_text("Please enter a valid email address.".into());
+                    return;
+                }
+
+                // TODO: send the data to your server/API here
+                println!("{name} | {business} | {email} | {phone} | {kind} | {city}");
+
+                w.set_status_ok(true);
+                w.set_status_text("Details uploaded successfully.".into());
+
+                // Clear the form
+                w.set_full_name("".into());
+                w.set_business("".into());
+                w.set_email("".into());
+                w.set_phone("".into());
+                w.set_business_type("".into());
+                w.set_city("".into());
+            }
+        });
+    }
+
+    // ---------- Panel handlers ----------
+
+    // "Control Panel" row -> hide panel, show About centred
     {
         let (p, a) = (panel.as_weak(), about.as_weak());
         panel.on_open_control(move || {
@@ -148,12 +212,12 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
-    // Panel: Quit row
+    // Quit row
     panel.on_quit(|| {
         let _ = slint::quit_event_loop();
     });
 
-    // Panel: Esc key
+    // Esc key
     {
         let p = panel.as_weak();
         panel.on_dismiss(move || {
@@ -162,6 +226,8 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         });
     }
+
+    // ---------- Tray ----------
 
     // Create the tray icon once the event loop is running
     let tray_holder: Rc<RefCell<Option<TrayIcon>>> = Rc::new(RefCell::new(None));
@@ -193,6 +259,7 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
 
+    // ---------- Auto-update ----------
     let exe_path = std::env::current_exe().expect("exe path"); // capture BEFORE any update
     start_updater(exe_path);
 
